@@ -172,12 +172,16 @@ Copy `.env.example` to `.env` and fill it in:
 | `ENTRY_POINT` | EntryPoint v0.8 (default `0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108`) |
 | `FACTORY_ADDRESS` | A deployed `XOnePQAccountFactory` constructed with that EntryPoint |
 | `FUNDER_PRIVATE_KEY` | Funded key that sends the first deposit to the counterfactual account |
-| `SCHEME`, `PQ_SEED`, `TRANSFER_TO`, `TRANSFER_WEI`, `SALT`, `FUND_WEI` | Optional |
+| `PQ_SEED_FILE` | Optional. File to write the seed of a new key to (created with mode 0600, never overwritten). Without it the seed is not saved |
+| `FUND_WEI` | Optional. Extra funding on top of the prefund each operation needs (default 0) |
+| `SCHEME`, `PQ_SEED`, `TRANSFER_TO`, `TRANSFER_WEI`, `SALT` | Optional |
 
 `npm run demo:live` then funds the counterfactual account, sends user operation #1 (deploys the
 account), and sends user operation #2 (a native transfer). It reads gas limits from
 `eth_estimateUserOperationGas`, adds a 20% margin, signs, and waits for
-`eth_getUserOperationReceipt`. It prints the seed of a new key; set `PQ_SEED` to reuse the account.
+`eth_getUserOperationReceipt`. Before each operation it tops the account up to the EntryPoint prefund, `(verificationGasLimit +
+callGasLimit + preVerificationGas) * maxFeePerGas`, minus its deposit. The seed of a new key is never
+printed (it is the private key): set `PQ_SEED_FILE` to keep it, then `PQ_SEED` to reuse the account.
 
 ## Bundler sizing notes
 

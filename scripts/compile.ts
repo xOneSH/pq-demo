@@ -2,7 +2,7 @@
 // Any compiler warning or error fails the build.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -19,7 +19,9 @@ function listSources(dir: string): string[] {
 
 const sources: Record<string, { content: string }> = {};
 for (const file of listSources(contractsDir)) {
-  sources[file.slice(root.length + 1)] = { content: readFileSync(file, "utf8") };
+  // solc source unit names use "/" on every platform; path.join gives "\" on Windows, which
+  // breaks the contracts' relative imports.
+  sources[relative(root, file).split(sep).join("/")] = { content: readFileSync(file, "utf8") };
 }
 
 const input = {

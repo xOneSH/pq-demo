@@ -74,7 +74,7 @@ function a_seedBytes(name: (typeof SCHEME_NAMES)[number]): number {
 
 test("built page works under the /pq-demo/ subpath", { skip: !existsSync("docs/index.html") }, () => {
   const html = readFileSync("docs/index.html", "utf8");
-  assert.match(html, /<script type="module" src="\.\/app\.js"><\/script>/);
+  assert.match(html, /<script src="(\.\/)?app\.js"><\/script>/); // the page loads the bundle as a classic script since the UX refresh
   assert.match(html, /<link rel="stylesheet" href="\.\/styles\.css"/);
   assert.doesNotMatch(html, /(src|href)="\//);
   assert.ok(existsSync("docs/.nojekyll"));

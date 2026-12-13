@@ -1,7 +1,7 @@
 // Runs the compiled contracts in an in-memory EVM that has the xOneRS verify precompiles installed.
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import { bytesToHex, concatHex, encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, toFunctionSelector, type Address, type Hex } from "viem";
+import { bytesToHex, concatHex, encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, pad, toFunctionSelector, toHex, type Address, type Hex } from "viem";
 import { accountAbi, factoryAbi } from "../src/abi.ts";
 import { predictAccountAddress } from "../src/account.ts";
 import { loadArtifact } from "../src/artifacts.ts";
@@ -182,6 +182,31 @@ for (const scheme of Object.values(SCHEMES)) {
       const unpackedSig = packUserOpSignature(f.publicKey, new Uint8Array(scheme.signatureBytes - 1).fill(1));
       assert.equal(word((await validate(f, { ...op, signature: unpackedSig }, userOpHash)).returnData), SIG_FAILED);
       assert.ok(good.length > 128);
+    });
+
+    it("returns 1, never reverts, for a malformed signature encoding", async () => {
+      const { op, userOpHash } = signedOp(f);
+      const word32 = (v: bigint) => pad(toHex(v), { size: 32 }).slice(2);
+      const malformed: Hex[] = [
+        // first offset points past the end
+        `0x${word32(10_000n)}${word32(64n)}${"00".repeat(64)}`,
+        // offset at 2^255: offset + 32 would overflow
+        `0x${word32(1n << 255n)}${word32(64n)}${"00".repeat(64)}`,
+        // length reaches past the end
+        `0x${word32(64n)}${word32(96n)}${word32(10_000n)}${"00".repeat(32)}`,
+        // a valid encoding with its second length enlarged past the end
+        (() => {
+          const b = hexToBytes(op.signature);
+          const off2 = Number(BigInt(bytesToHex(b.slice(32, 64))));
+          b.set(hexToBytes(`0x${word32(BigInt(b.length))}`), off2);
+          return bytesToHex(b);
+        })(),
+      ];
+      for (const signature of malformed) {
+        const r = await validate(f, { ...op, signature }, userOpHash);
+        assert.equal(r.ok, true, `reverted instead of returning SIG_VALIDATION_FAILED: ${r.error}`);
+        assert.equal(word(r.returnData), SIG_FAILED);
+      }
     });
 
     it("pays missingAccountFunds to the EntryPoint", async () => {

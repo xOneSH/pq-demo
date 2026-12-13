@@ -4,3 +4,4 @@ out/
 cache/
 .env
 *.log
+pq-seed*.txt

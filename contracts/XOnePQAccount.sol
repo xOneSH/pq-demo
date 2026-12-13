@@ -81,11 +81,38 @@ contract XOnePQAccount is IAccount {
     }
 
     function _validateSignature(bytes calldata packed, bytes32 userOpHash) internal view returns (uint256) {
-        // Two offsets and two lengths are the smallest well-formed encoding.
-        if (packed.length < 128) return SIG_VALIDATION_FAILED;
-        (bytes memory publicKey, bytes memory signature) = abi.decode(packed, (bytes, bytes));
+        // abi.decode reverts on a bad offset or length, which EntryPoint reports as AA23
+        // (validation reverted). ERC-4337 asks for SIG_VALIDATION_FAILED on a bad signature, so
+        // the two dynamic fields are bounds-checked by hand and any malformed input fails.
+        (bool ok, bytes calldata publicKey, bytes calldata signature) = _unpack(packed);
+        if (!ok) return SIG_VALIDATION_FAILED;
         if (keccak256(publicKey) != ownerPubKeyHash) return SIG_VALIDATION_FAILED;
         bool valid = XOnePQVerifierLib.verify(scheme, publicKey, signature, abi.encodePacked(userOpHash));
         return valid ? SIG_VALIDATION_SUCCESS : SIG_VALIDATION_FAILED;
+    }
+
+    /// @dev Reads abi.encode(bytes, bytes) without reverting. Returns ok = false when an offset
+    /// or length points outside `packed`.
+    function _unpack(bytes calldata packed)
+        internal
+        pure
+        returns (bool ok, bytes calldata first, bytes calldata second)
+    {
+        first = packed[0:0];
+        second = packed[0:0];
+        // Two offsets and two lengths are the smallest well-formed encoding.
+        if (packed.length < 128) return (false, first, second);
+        bool ok1;
+        bool ok2;
+        (ok1, first) = _field(packed, uint256(bytes32(packed[0:32])));
+        (ok2, second) = _field(packed, uint256(bytes32(packed[32:64])));
+        return (ok1 && ok2, first, second);
+    }
+
+    function _field(bytes calldata packed, uint256 offset) private pure returns (bool, bytes calldata) {
+        if (offset > packed.length - 32) return (false, packed[0:0]);
+        uint256 len = uint256(bytes32(packed[offset:offset + 32]));
+        if (len > packed.length - offset - 32) return (false, packed[0:0]);
+        return (true, packed[offset + 32:offset + 32 + len]);
     }
 }
