@@ -40,6 +40,18 @@ await build({
   plugins: [bakedArtifacts],
   logLevel: "warning",
 });
+// The leanXMSS-160 panel hashes and signs in a Web Worker: a classic-script bundle of its own.
+await build({
+  entryPoints: [join(root, "web", "lxworker.ts")],
+  outfile: join(docs, "lxworker.js"),
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  legalComments: "none",
+  logLevel: "warning",
+});
 for (const asset of [
   "index.html",
   "styles.css",
@@ -57,4 +69,4 @@ for (const asset of [
 copyFileSync(join(root, "media", "one-bit.mp4"), join(docs, "one-bit.mp4"));
 copyFileSync(join(root, "LICENSE"), join(docs, "LICENSE"));
 writeFileSync(join(docs, ".nojekyll"), "");
-console.log(`docs/app.js ${(statSync(join(docs, "app.js")).size / 1024).toFixed(0)} KiB`);
+console.log(`docs/app.js ${(statSync(join(docs, "app.js")).size / 1024).toFixed(0)} KiB, docs/lxworker.js ${(statSync(join(docs, "lxworker.js")).size / 1024).toFixed(0)} KiB`);

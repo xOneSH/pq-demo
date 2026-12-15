@@ -142,6 +142,10 @@ by `esbuild` from `web/main.ts`, which imports `src/schemes.ts`, `src/precompile
 The page uses a model of the precompile and an offline address. It sends nothing to a network.
 GitHub Pages serves the `docs/` folder of `main`. Rebuild it with `npm run build:web` and commit `docs/`.
 
+### leanXMSS-160 panel (browser)
+
+The page has a leanXMSS-160 section. It builds a pruned range of 2^10 (default), 2^12 or 2^14 leaves of the 2^32-leaf tree in Web Workers (up to 4), shows the 40-byte public key, signs a message you type (mapped to 40 bytes as in the command-line demo: Keccak-256 of the text, then 8 zero bytes, a demo mapping), shows the 2,264-byte signature with sign and verify times, verifies it, and flips one bit in a part you choose to show the rejection. The "top of the tree" option builds the last leaves so that leaf 4,294,967,295 signs. It does not build a full 2^32 key in the browser (about 5.2 h in Rust on 8 threads and about 2.3 days in the TypeScript port, ARITHMETIC), a pruned key is not the specification's key, the parameters follow the draft leanVM #1182 at `54f18e6c`, there is no on-chain verifier, and it is not a post-quantum compliance claim. If workers cannot start (for example when the page is opened from a file), it hashes on the page thread in small steps. The worker is bundled to `docs/lxworker.js` by `npm run build:web`.
+
 ## Architecture
 
 ```mermaid
@@ -254,7 +258,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
 
 ## Tests
 
-`npm test` compiles the contracts and runs 105 checks with `node --test`:
+`npm test` compiles the contracts and runs 110 checks with `node --test`:
 
 - `test/schemes.test.ts`: real key generation, signing and verification for the two schemes; exact
   key and signature sizes; the scheme registry against the table above.
@@ -269,6 +273,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
   EntryPoint-only checks, prefund payment, `execute`, `executeBatch`, and `receive`.
 - `test/offline.test.ts`: the offline demo for the two schemes.
 - `test/leanxmss160.test.ts`: leanXMSS-160 against the pinned Rust crate and the upstream known answer (see above).
+- `test/lx.test.ts`: the browser leanXMSS-160 panel core and its worker task: ranges, message mapping, signing the top leaf, tamper rejection, and the limits stated on the page.
 - `test/web.test.ts`: the browser demo core (keygen, sign, verify, tamper) against the offline demo, the
   18-row scheme matrix, and the built page paths.
 
@@ -279,7 +284,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
 ```
 contracts/   Solidity sources (solc 0.8.39, evm version cancun)
 scripts/     compile.ts: solc build into out/; build-web.ts: esbuild bundle into docs/
-web/         browser demo source: main.ts, core.ts, matrix.ts, index.html, styles.css
+web/         browser demo source: main.ts, core.ts, matrix.ts, lx.ts, lxpanel.ts, lxworker.ts, index.html, styles.css
 docs/        built GitHub Pages site (index.html, app.js, styles.css, .nojekyll)
 src/         schemes.ts, precompile.ts, userop.ts, account.ts, abi.ts, localevm.ts, offline.ts, live.ts, demo.ts;
              leanxmss160.ts (scheme), leanxmss160-build.ts and -worker.ts (parallel, resumable build), leanxmss160-demo.ts (CLI)

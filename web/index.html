@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="./styles.css">
 <link rel="icon" href="favicon.svg"></head>
 <body>
-<header><div class="wrap bar"><a class="brand" href="https://xone.sh"><img src="mark.svg" width="36" height="36" alt="">xone<span>.sh</span></a><nav><a href="#demo">Interactive demo</a><a href="#schemes">Schemes</a></nav><a class="git" href="https://github.com/xOneSH/pq-demo"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.3 1.8 1.3 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.7-2.8 5.7-5.5 6 .5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 0"/></svg>GitHub</a></div></header>
+<header><div class="wrap bar"><a class="brand" href="https://xone.sh"><img src="mark.svg" width="36" height="36" alt="">xone<span>.sh</span></a><nav><a href="#demo">Interactive demo</a><a href="#leanxmss">leanXMSS-160</a><a href="#schemes">Schemes</a></nav><a class="git" href="https://github.com/xOneSH/pq-demo"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.3c-3.4.7-4.1-1.4-4.1-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.3 1.8 1.3 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.7-2.8 5.7-5.5 6 .5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 0"/></svg>GitHub</a></div></header>
 <main><section class="hero"><div class="wrap"><div class="eyebrow">xOneRS devnet <i></i> ERC-4337 v0.8</div>
 <h1>Post-quantum<br><span>smart account</span></h1>
 <p>Generate a key pair, sign two operations and see what happens when you flip one bit. Everything runs in your browser.</p>
@@ -39,7 +39,26 @@
       <div id="verify"></div>
     </div>
 </section></section>
+<section id="leanxmss" class="lx"><div class="row"><h2>leanXMSS-160 <small>2^32-leaf tree</small></h2></div>
+<p class="lx-lead">Build a small pruned range of a 160-bit leanXMSS key in your browser, sign a message, verify it, then flip one bit and watch it fail. The sizes are the real ones: a 40-byte public key and a 2,264-byte signature.</p>
+<div class="grid lx-grid"><div class="lxcard"><h3>Key and signature</h3>
+<label>Leaves in the pruned range<select id="lx-size" aria-label="Leaves in the pruned range"><option value="10" selected>2^10 = 1,024 leaves (1 subtree)</option><option value="12">2^12 = 4,096 leaves</option><option value="14">2^14 = 16,384 leaves</option></select></label>
+<label class="lx-check"><input type="checkbox" id="lx-top"> Top of the tree: use the last leaves, so leaf 4,294,967,295 can sign</label>
+<label>Message (demo mapping: Keccak-256 of the text, then 8 zero bytes = 40 bytes)<input id="lx-msg" value="pay 0.25 to 0xdead" spellcheck="false" autocomplete="off"></label>
+<label>Leaf index to sign at<input id="lx-leaf" value="0" inputmode="numeric" spellcheck="false" autocomplete="off"></label>
+<div class="lx-buttons"><button id="lx-build" class="small">Build key</button><button id="lx-sign" class="small" disabled>Sign</button><button id="lx-verify" class="small" disabled>Verify</button></div>
+<div class="lx-buttons"><select id="lx-part" aria-label="Part to tamper with" disabled></select><button id="lx-tamper" class="small" disabled>Flip one bit and verify</button></div>
+<div id="lx-status" role="status"></div><div id="lx-error" role="alert" hidden></div><div id="lx-verdict" role="status"></div></div>
+<div class="lxcard"><h3>Results</h3><dl id="lx-out"></dl></div></div>
+<div class="lx-notes"><h3>What this is, and is not</h3><ul>
+<li><strong>Pruned key, not the specification's key.</strong> The key covers only the leaves above. Its public key differs from the 2^32-leaf key of the same seed. Only a build over all 2^32 leaves gives the specification's key.</li>
+<li><strong>No full 2^32 key generation here.</strong> A full key hashes about 2^32 one-time keys: about 5.2 h in Rust on 8 threads, and about 2.3 days in this TypeScript port on 8 threads (ARITHMETIC). Use the Rust builder or the command-line demo for that.</li>
+<li><strong>Lifetime and state.</strong> The tree has 2^32 leaf indices, one signature each. It is a stateful scheme: signing two different messages at one leaf breaks it. This page lets you repeat a leaf only because the seed is public.</li>
+<li><strong>Demo seed.</strong> The seed is 32 bytes of 0x5a, a public test value and not a key. Keys never leave this page.</li>
+<li><strong>Parameters are a draft.</strong> n = 20, v = 80, target sum 160, height 32, context leanXMSS:h32w4T160, from leanVM PR 1182 at 54f18e6c (open, unreviewed). They can change.</li>
+<li><strong>No on-chain verifier.</strong> No xOneRS precompile verifies leanXMSS-160, so it is not an account scheme and not in the tables below. This is not a post-quantum compliance claim, and the code is unaudited.</li>
+</ul></div></section>
 <section id="schemes"><h2>Signature schemes</h2><p>Two schemes support smart accounts on the experimental xOneRS devnet. Gas figures are provisional.</p><div class="scroll" tabindex="0"><table id="t1"></table></div>
-<details><summary>All 18 reserved algorithm IDs</summary><p>17 have verifiers. Stateful leanXMSS has none. Shipping builds activate none of these IDs. Key and signature sizes are in bytes.</p><input type="search" id="filter" placeholder="Filter by scheme, ID or standard" aria-label="Filter algorithms"><div class="scroll" tabindex="0"><table id="t2"></table></div><p hidden id="empty">No matching algorithms.</p></details></section></div></main>
+<details><summary>All 18 reserved algorithm IDs</summary><p>17 have verifiers. The stateful leanXMSS id 0x0006 has none, and leanXMSS-160 has no precompile either (the panel above verifies it in the browser only). Shipping builds activate none of these IDs. Key and signature sizes are in bytes.</p><input type="search" id="filter" placeholder="Filter by scheme, ID or standard" aria-label="Filter algorithms"><div class="scroll" tabindex="0"><table id="t2"></table></div><p hidden id="empty">No matching algorithms.</p></details></section></div></main>
 <footer class="wrap"><a href="https://xone.sh">xone.sh</a> · <a href="LICENSE">MIT © 2026 xOneSH</a></footer>
 <script src="app.js"></script><script src="ui.js"></script></body></html>

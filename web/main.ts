@@ -4,6 +4,7 @@ import { precompileGas } from "../src/precompile.ts";
 import { SCHEMES, SCHEME_NAMES, getScheme, type SchemeName } from "../src/schemes.ts";
 import { DEMO_FACTORY, buildAndSignOps, createDemoAccount, hexPreview, userOpToJson, verifyAndTamper, type DemoAccount, type SignedOp } from "./core.ts";
 import { MATRIX } from "./matrix.ts";
+import { initLxPanel } from "./lxpanel.ts";
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -264,6 +265,7 @@ function renderTables(): void {
 function init(): void {
   renderTables();
   resetResults();
+  initLxPanel();
   const b1 = $<HTMLButtonElement>("b1");
   const b2 = $<HTMLButtonElement>("b2");
   const b3 = $<HTMLButtonElement>("b3");
