@@ -1,0 +1,13 @@
+[package]
+name = "leanxmss160-fixtures"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Stand-alone: not part of the npm build or the test run.
+[workspace]
+
+[dependencies]
+# The crate xOneRS pins as lean_xmss_160 (crates/xone-pq-profile/Cargo.toml at main dc3f1010):
+# leanVM PR 1182 at 54f18e6c.
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "54f18e6c379882accaf408ae15d856dd1ff3f428" }

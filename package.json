@@ -9,6 +9,7 @@
     "test": "npm run compile && node --test --test-timeout=600000 test/*.test.ts",
     "demo:offline": "npm run compile && node src/demo.ts --mode offline",
     "demo:live": "node src/demo.ts --mode live",
+    "demo:leanxmss160": "node src/leanxmss160-demo.ts",
     "build:web": "npm run compile && node scripts/build-web.ts",
     "typecheck:web": "tsc --noEmit -p web"
   },
