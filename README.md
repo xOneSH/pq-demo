@@ -73,6 +73,57 @@ That is 3 ML-DSA sets, 2 Falcon sets, 12 SLH-DSA sets (6 SHA2, 6 SHAKE) and 1 st
 Sizes are in bytes. Base verify gas is the fixed part of `base + 6 * ceil(messageLength / 32)` and
 is a devnet placeholder for every row except the two precompiles in table 1.
 
+## leanXMSS-160 with a 2^32-leaf tree (stand-alone demo)
+
+A TypeScript signer and verifier for the 160-bit leanXMSS of leanVM PR 1182 (head `54f18e6c`, crate `lean_xmss`), the scheme behind xOneRS `ecdsa+leanxmss160` (keystore id `0x0016`, main `dc3f1010`) (SOURCE-READ). It is **not** a smart-account scheme: no contract-callable precompile exists for it, so it is not in the registry or in the 18-row table above.
+
+| Item | Value |
+| --- | --- |
+| Parameters | n = 20, w = 2 bits (chain length 4), v = 80, target sum 160, tree height 32 (2^32 leaves) |
+| Hash | Keccak-256 truncated to 20 bytes; secrets and surrogate nodes from SHAKE256 |
+| Context string | `leanXMSS:h32w4T160` |
+| Public key | 40 bytes: Merkle root (20) then public parameter (20) |
+| Signature | 2,264 bytes: leaf index (LE, 4), randomizer (20), 80 chain values (1,600), 32 path nodes (640) |
+| Message | 40 bytes. xOneRS pads its 36-byte profile message with 4 zero bytes; this demo uses Keccak-256 of a text plus 8 zero bytes |
+| Lifetime | 2^32 leaf indices, one signature per index; about 90.8 years at 3 signatures a round and 2 s rounds (ARITHMETIC) |
+
+The 160-bit parameters are a draft upstream (OPEN until leanVM #1182 or its successor merges). This is not a post-quantum compliance claim.
+
+### Run it
+
+```sh
+npm run demo:leanxmss160                                  # pruned range of 2^16 leaves from leaf 0, 8 worker threads
+node src/leanxmss160-demo.ts --log2 20                    # 2^20 leaves
+node src/leanxmss160-demo.ts --log2 16 --top              # the last 2^16 leaves, so the top leaf 2^32 - 1 signs
+node src/leanxmss160-demo.ts --full --checkpoint /var/tmp/lx160.ckpt --cache /var/tmp/lx160.cache
+```
+
+Every run builds the key, prints the public key, signs and verifies at the first leaf, around the first 2^10-leaf subtree boundary, in the middle, and at the last two leaves (the top leaf included when the range reaches it), then flips one byte in each part of the signature, the message and the key and checks that all are rejected. The fixed seed (32 bytes of `0x5a`) is a **public demo value, not a key**; `--seed-hex` replaces it.
+
+- **Default: a pruned range.** The key covers 2^16 leaves (`--log2` up to 26, `--first` or `--top` to place it) inside the 2^32 index space. Leaves outside the range have surrogate nodes derived from the seed. A pruned key's public key is **not** the specification's key of the same seed, and the demo says so on every pruned run.
+- **`--full`: all 2^32 leaves.** This hashes about 2^32 one-time keys, so it takes days in this TypeScript port (below). It needs `--checkpoint FILE`: the nodes of the 2^10-leaf subtrees are appended to the file in order as they complete (20 bytes each, 80 MB at the end, no secret), a stopped run restarts from the file, and the last stored node is recomputed from the seed on resume so another seed's or range's file is refused. Progress is printed every 30 s with a time estimate taken from one measured subtree. `--cache FILE` writes the key cache (first leaf, last leaf, the level-10 nodes).
+- **Byte-compatible with the pinned crate.** The keys, caches and signatures equal those of `lean_xmss` at `54f18e6c` and verify in its verifier, and the other way round. `tools/leanxmss160-fixtures` (Rust, stand-alone, not part of `npm test`) regenerates `test/fixtures/leanxmss160.json` from that crate: `cargo run --release -- ../../test/fixtures/leanxmss160.json`.
+
+### Measured here
+
+MEASURED on one 8-vCPU x86 Linux host that other jobs also used (load average 6 to 7 during the runs), Node 24, the fixed demo seed:
+
+| Run | Result |
+| --- | --- |
+| 2^16 leaves, 1 thread | 22.9 s (about 2,900 leaves/s) |
+| 2^16 leaves, 8 threads | 3.3 s |
+| 2^20 leaves, 8 threads | 48.3 s (about 21,700 leaves/s) |
+| Sign (recomputes the 2^10-leaf subtree of the leaf) | about 0.34 to 0.57 s |
+| Verify | about 0.2 to 0.5 ms |
+| Signature, public key | 2,264 B, 40 B |
+| `--full`, 8 threads, first 67 s | 1,424 of 4,194,304 subtrees (about 21 subtrees/s) |
+
+ARITHMETIC from the last row: 4,194,304 / 21 is about 2.3 days for a full key on 8 threads in this port. The Rust builder xOneRS uses was measured at about 147 s for 2^22 leaves on one thread (about 42 core-hours for 2^32, about 5.2 h on 8 threads, ARITHMETIC), so a real full key should be built with that crate, not with this demo.
+
+### What the tests check
+
+`test/leanxmss160.test.ts` (22 checks): the sizes and context; the public parameter of the full 2^32 range; public key, cache and signature bytes equal to the Rust crate for six pruned ranges, with signatures at leaves 0, 1,023, 1,024, 2,047, 2,048, the top of each range and leaf 4,294,967,295; the Rust signatures verified here; cache loading; rejection of a changed byte in every part of the signature, the message and the key, of wrong lengths and of a moved leaf index; the upstream known answer (verification, 11 reject cases, and the specification's full 2^32 tree over the upstream made-up level reproducing the known public key and signature byte for byte); the same key from 1, 2, 3 and 4 threads; stop, resume and refusal of a wrong checkpoint; and the CLI.
+
 ## Browser demo
 
 The page at <https://xonesh.github.io/pq-demo/> runs the same TypeScript as the CLI. It is bundled
@@ -203,7 +254,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
 
 ## Tests
 
-`npm test` compiles the contracts and runs 83 checks with `node --test`:
+`npm test` compiles the contracts and runs 105 checks with `node --test`:
 
 - `test/schemes.test.ts`: real key generation, signing and verification for the two schemes; exact
   key and signature sizes; the scheme registry against the table above.
@@ -217,6 +268,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
   idempotence, `validateUserOp` for valid and tampered operations with the two schemes, the
   EntryPoint-only checks, prefund payment, `execute`, `executeBatch`, and `receive`.
 - `test/offline.test.ts`: the offline demo for the two schemes.
+- `test/leanxmss160.test.ts`: leanXMSS-160 against the pinned Rust crate and the upstream known answer (see above).
 - `test/web.test.ts`: the browser demo core (keygen, sign, verify, tamper) against the offline demo, the
   18-row scheme matrix, and the built page paths.
 
@@ -229,7 +281,9 @@ contracts/   Solidity sources (solc 0.8.39, evm version cancun)
 scripts/     compile.ts: solc build into out/; build-web.ts: esbuild bundle into docs/
 web/         browser demo source: main.ts, core.ts, matrix.ts, index.html, styles.css
 docs/        built GitHub Pages site (index.html, app.js, styles.css, .nojekyll)
-src/         schemes.ts, precompile.ts, userop.ts, account.ts, abi.ts, localevm.ts, offline.ts, live.ts, demo.ts
+src/         schemes.ts, precompile.ts, userop.ts, account.ts, abi.ts, localevm.ts, offline.ts, live.ts, demo.ts;
+             leanxmss160.ts (scheme), leanxmss160-build.ts and -worker.ts (parallel, resumable build), leanxmss160-demo.ts (CLI)
+tools/       leanxmss160-fixtures: Rust generator of test/fixtures/leanxmss160.json from the pinned crate
 test/        node:test files
 ```
 
