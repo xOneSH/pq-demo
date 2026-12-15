@@ -15,6 +15,7 @@ import {
   subtreeTop,
   sign,
   verify,
+  type LeanXmss160Key as LxKey,
 } from "../src/leanxmss160.ts";
 
 export { MAX_LEAF, MESSAGE_LEN, N, PUB_KEY_SIZE, SIG_SIZE, verify };
@@ -48,19 +49,27 @@ export function lxRange(log2: number, top: boolean): LxRange {
   return { first, last, subtrees: cachedCount(first, last) };
 }
 
+/** Every leaf of the tree: the specification's key, 2^22 subtrees of 2^10 leaves. */
+export const LX_FULL: LxRange = { first: 0, last: MAX_LEAF, subtrees: 2 ** 22 };
+
 /** Where the demo signs by default: the first leaf, or the top leaf 2^32 - 1 of a top range. */
 export const lxDefaultLeaf = (r: LxRange, top: boolean): number => (top ? r.last : r.first);
 
 export type LxTask =
   | { kind: "top"; first: number; last: number; from: number; count: number }
-  | { kind: "sign"; first: number; last: number; cached: Uint8Array; message: Uint8Array; leaf: number };
+  | { kind: "sign"; first: number; last: number; cached: Uint8Array; message: Uint8Array; leaf: number }
+  /** Keeps the key of first..=last in the worker (a full key is 84 MB of nodes), so that signing does not resend it. */
+  | { kind: "load"; first: number; last: number; cached: Uint8Array }
+  | { kind: "signLoaded"; message: Uint8Array; leaf: number };
 
 export type LxReply =
   | { kind: "nodes"; from: number; nodes: Uint8Array }
-  | { kind: "signed"; signature: Uint8Array; publicKey: Uint8Array; ms: number };
+  | { kind: "signed"; signature: Uint8Array; publicKey: Uint8Array; ms: number }
+  | { kind: "loaded"; publicKey: Uint8Array; ms: number };
 
 /** Runs one task: hashes some 2^10-leaf subtrees, or signs. The page runs it in a worker, or inline as a fallback. */
 export function handleLxTask(task: LxTask, now: () => number = () => Date.now()): LxReply {
+  if (task.kind === "load" || task.kind === "signLoaded") throw new Error("load and signLoaded need a handler with state: createLxHandler");
   if (task.kind === "top") {
     const { pp } = keyValues(LX_SEED, task.first, task.last);
     const j0 = above(task.first, CACHED_LEVEL);
@@ -118,4 +127,23 @@ export function lxTamper(part: LxTamperPart, publicKey: Uint8Array, message: Uin
   }
   const where = part === "message" ? "message" : part.startsWith("public") ? "public key" : "signature";
   return { accepted: verify(pk, m, sig), changedByte: at, where };
+}
+
+/** A handler that also keeps a loaded key between tasks: the worker of the page uses one. */
+export function createLxHandler(now: () => number = () => Date.now()): (task: LxTask) => LxReply {
+  let loaded: LxKey | undefined;
+  return (task) => {
+    if (task.kind === "load") {
+      const t0 = now();
+      loaded = keyOverCached(LX_SEED, task.first, task.last, task.cached);
+      return { kind: "loaded", publicKey: loaded.publicKey, ms: now() - t0 };
+    }
+    if (task.kind === "signLoaded") {
+      if (!loaded) throw new Error("no key is loaded");
+      const t0 = now();
+      const signature = sign(loaded, task.message, task.leaf);
+      return { kind: "signed", signature, publicKey: loaded.publicKey, ms: now() - t0 };
+    }
+    return handleLxTask(task, now);
+  };
 }

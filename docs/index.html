@@ -42,19 +42,25 @@
 <section id="leanxmss" class="lx"><div class="row"><h2>leanXMSS-160 <small>2^32-leaf tree</small></h2></div>
 <p class="lx-lead">Build a small pruned range of a 160-bit leanXMSS key in your browser, sign a message, verify it, then flip one bit and watch it fail. The sizes are the real ones: a 40-byte public key and a 2,264-byte signature.</p>
 <div class="grid lx-grid"><div class="lxcard"><h3>Key and signature</h3>
-<label>Leaves in the pruned range<select id="lx-size" aria-label="Leaves in the pruned range"><option value="10" selected>2^10 = 1,024 leaves (1 subtree)</option><option value="12">2^12 = 4,096 leaves</option><option value="14">2^14 = 16,384 leaves</option></select></label>
+<label>Leaves in the pruned range<select id="lx-size" aria-label="Leaves in the pruned range"><option value="10" selected>2^10 = 1,024 leaves (1 subtree)</option><option value="12">2^12 = 4,096 leaves</option><option value="14">2^14 = 16,384 leaves</option><option value="full">Full 2^32 = 4,294,967,296 leaves (days, all cores)</option></select></label>
 <label class="lx-check"><input type="checkbox" id="lx-top"> Top of the tree: use the last leaves, so leaf 4,294,967,295 can sign</label>
+<div id="lx-fullbox" class="lx-fullbox" hidden><p class="lx-warn"><strong>Full 2^32 key: this takes days.</strong> It hashes about 2^32 one-time keys. In the command-line TypeScript port that is about 2.3 days on 8 threads (ARITHMETIC), and in headless Chrome on 8 workers it measured about 9,700 leaves/s, which is about 5.1 days (ARITHMETIC), so plan for days. It runs one worker per core you allow, so the machine will be busy and warm. Keep this tab open: closing it stops the build. It saves a checkpoint (84 MB at the end) in this browser's IndexedDB every few seconds, so a reload or a closed tab resumes where it stopped. The seed is the public demo seed, not a key. For a real full key use the Rust builder (about 5.2 h on 8 threads, ARITHMETIC). The live rate and ETA below come from your machine.</p>
+<label>Workers (this machine has <span id="lx-cores">?</span> cores)<input id="lx-threads" type="number" min="1" value="1" inputmode="numeric"></label>
+<label class="lx-check"><input type="checkbox" id="lx-ack"> I understand: it takes days, uses all the cores I allow, and needs this tab open.</label>
+<div class="lx-buttons"><button id="lx-pause" class="small" disabled>Pause</button><button id="lx-discard" class="small">Discard saved checkpoint</button></div>
+<p id="lx-ckpt" class="lx-ckpt"></p></div>
 <label>Message (demo mapping: Keccak-256 of the text, then 8 zero bytes = 40 bytes)<input id="lx-msg" value="pay 0.25 to 0xdead" spellcheck="false" autocomplete="off"></label>
 <label>Leaf index to sign at<input id="lx-leaf" value="0" inputmode="numeric" spellcheck="false" autocomplete="off"></label>
+<div id="lx-leafquick" class="lx-buttons" hidden><button id="lx-leaf0" class="small">Leaf 0</button><button id="lx-leafmax" class="small">Leaf 4,294,967,295</button></div>
 <div class="lx-buttons"><button id="lx-build" class="small">Build key</button><button id="lx-sign" class="small" disabled>Sign</button><button id="lx-verify" class="small" disabled>Verify</button></div>
 <div class="lx-buttons"><select id="lx-part" aria-label="Part to tamper with" disabled></select><button id="lx-tamper" class="small" disabled>Flip one bit and verify</button></div>
 <div id="lx-status" role="status"></div><div id="lx-error" role="alert" hidden></div><div id="lx-verdict" role="status"></div></div>
-<div class="lxcard"><h3>Results</h3><dl id="lx-out"></dl></div></div>
+<div class="lxcard"><h3>Results</h3><dl id="lx-out"></dl><div id="lx-prog" hidden><progress id="lx-bar" value="0" max="1"></progress><p id="lx-progtext" role="status"></p></div></div></div>
 <div class="lx-notes"><h3>What this is, and is not</h3><ul>
 <li><strong>Pruned key, not the specification's key.</strong> The key covers only the leaves above. Its public key differs from the 2^32-leaf key of the same seed. Only a build over all 2^32 leaves gives the specification's key.</li>
-<li><strong>No full 2^32 key generation here.</strong> A full key hashes about 2^32 one-time keys: about 5.2 h in Rust on 8 threads, and about 2.3 days in this TypeScript port on 8 threads (ARITHMETIC). Use the Rust builder or the command-line demo for that.</li>
+<li><strong>The full 2^32 key is slow.</strong> A full key hashes about 2^32 one-time keys: about 5.2 h in Rust on 8 threads, and about 2.3 days in this TypeScript port on 8 threads (ARITHMETIC). The "Full 2^32" option runs it in this browser on all the cores you allow, with pause, resume and a saved checkpoint, but days is days. Use the Rust builder for a real key.</li>
 <li><strong>Lifetime and state.</strong> The tree has 2^32 leaf indices, one signature each. It is a stateful scheme: signing two different messages at one leaf breaks it. This page lets you repeat a leaf only because the seed is public.</li>
-<li><strong>Demo seed.</strong> The seed is 32 bytes of 0x5a, a public test value and not a key. Keys never leave this page.</li>
+<li><strong>Demo seed.</strong> The seed is 32 bytes of 0x5a, a public test value and not a key. Keys never leave this page. The saved checkpoint holds only public tree nodes, no secret.</li>
 <li><strong>Parameters are a draft.</strong> n = 20, v = 80, target sum 160, height 32, context leanXMSS:h32w4T160, from leanVM PR 1182 at 54f18e6c (open, unreviewed). They can change.</li>
 <li><strong>No on-chain verifier.</strong> No xOneRS precompile verifies leanXMSS-160, so it is not an account scheme and not in the tables below. This is not a post-quantum compliance claim, and the code is unaudited.</li>
 </ul></div></section>
