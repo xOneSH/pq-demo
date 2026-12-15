@@ -92,7 +92,7 @@ The 160-bit parameters are a draft upstream (OPEN until leanVM #1182 or its succ
 ### Run it
 
 ```sh
-npm run demo:leanxmss160                                  # pruned range of 2^16 leaves from leaf 0, 8 worker threads
+npm run demo:leanxmss160                                  # pruned range of 2^16 leaves from leaf 0, all cores
 node src/leanxmss160-demo.ts --log2 20                    # 2^20 leaves
 node src/leanxmss160-demo.ts --log2 16 --top              # the last 2^16 leaves, so the top leaf 2^32 - 1 signs
 node src/leanxmss160-demo.ts --full --checkpoint /var/tmp/lx160.ckpt --cache /var/tmp/lx160.cache
@@ -101,6 +101,7 @@ node src/leanxmss160-demo.ts --full --checkpoint /var/tmp/lx160.ckpt --cache /va
 Every run builds the key, prints the public key, signs and verifies at the first leaf, around the first 2^10-leaf subtree boundary, in the middle, and at the last two leaves (the top leaf included when the range reaches it), then flips one byte in each part of the signature, the message and the key and checks that all are rejected. The fixed seed (32 bytes of `0x5a`) is a **public demo value, not a key**; `--seed-hex` replaces it.
 
 - **Default: a pruned range.** The key covers 2^16 leaves (`--log2` up to 26, `--first` or `--top` to place it) inside the 2^32 index space. Leaves outside the range have surrogate nodes derived from the seed. A pruned key's public key is **not** the specification's key of the same seed, and the demo says so on every pruned run.
+- **Threads.** `--threads N` defaults to `os.availableParallelism()` (all the cores) for pruned ranges and for `--full`, and the run prints the thread count. `--threads N` lowers it.
 - **`--full`: all 2^32 leaves.** This hashes about 2^32 one-time keys, so it takes days in this TypeScript port (below). It needs `--checkpoint FILE`: the nodes of the 2^10-leaf subtrees are appended to the file in order as they complete (20 bytes each, 80 MB at the end, no secret), a stopped run restarts from the file, and the last stored node is recomputed from the seed on resume so another seed's or range's file is refused. Progress is printed every 30 s with a time estimate taken from one measured subtree. `--cache FILE` writes the key cache (first leaf, last leaf, the level-10 nodes).
 - **Byte-compatible with the pinned crate.** The keys, caches and signatures equal those of `lean_xmss` at `54f18e6c` and verify in its verifier, and the other way round. `tools/leanxmss160-fixtures` (Rust, stand-alone, not part of `npm test`) regenerates `test/fixtures/leanxmss160.json` from that crate: `cargo run --release -- ../../test/fixtures/leanxmss160.json`.
 
@@ -144,7 +145,9 @@ GitHub Pages serves the `docs/` folder of `main`. Rebuild it with `npm run build
 
 ### leanXMSS-160 panel (browser)
 
-The page has a leanXMSS-160 section. It builds a pruned range of 2^10 (default), 2^12 or 2^14 leaves of the 2^32-leaf tree in Web Workers (up to 4), shows the 40-byte public key, signs a message you type (mapped to 40 bytes as in the command-line demo: Keccak-256 of the text, then 8 zero bytes, a demo mapping), shows the 2,264-byte signature with sign and verify times, verifies it, and flips one bit in a part you choose to show the rejection. The "top of the tree" option builds the last leaves so that leaf 4,294,967,295 signs. It does not build a full 2^32 key in the browser (about 5.2 h in Rust on 8 threads and about 2.3 days in the TypeScript port, ARITHMETIC), a pruned key is not the specification's key, the parameters follow the draft leanVM #1182 at `54f18e6c`, there is no on-chain verifier, and it is not a post-quantum compliance claim. If workers cannot start (for example when the page is opened from a file), it hashes on the page thread in small steps. The worker is bundled to `docs/lxworker.js` by `npm run build:web`.
+The page has a leanXMSS-160 section. It builds a pruned range of 2^10 (default), 2^12 or 2^14 leaves of the 2^32-leaf tree in Web Workers (up to 4), shows the 40-byte public key, signs a message you type (mapped to 40 bytes as in the command-line demo: Keccak-256 of the text, then 8 zero bytes, a demo mapping), shows the 2,264-byte signature with sign and verify times, verifies it, and flips one bit in a part you choose to show the rejection. The "top of the tree" option builds the last leaves so that leaf 4,294,967,295 signs. The default stays a pruned key (a pruned key is not the specification's key); the parameters follow the draft leanVM #1182 at `54f18e6c`, there is no on-chain verifier, and it is not a post-quantum compliance claim. If workers cannot start (for example when the page is opened from a file), it hashes on the page thread in small steps. The worker is bundled to `docs/lxworker.js` by `npm run build:web`.
+
+**Full 2^32 key (option "Full 2^32 = 4,294,967,296 leaves").** Hashes all 4,194,304 subtrees of 2^10 leaves in `navigator.hardwareConcurrency` workers (the thread box lowers it), shows subtrees done, leaves/s, thread count, elapsed time and an ETA, and warns before starting that it takes days (about 2.3 days on 8 threads in the command-line TypeScript port, about 5.1 days at the 9,700 leaves/s measured in headless Chrome on 8 workers, about 5.2 h in Rust on 8 threads, all ARITHMETIC from measured rates; why Chrome is about 2.2 times slower per thread than Node on the same code is OPEN), uses every core and needs the tab kept open. Completed subtrees are saved to IndexedDB (database `pq-demo-leanxmss160`) in chunks keyed by seed and range, about 84 MB at the end and no secret. Pause stops the workers; reloading or closing the tab keeps the saved nodes, and Resume continues from the saved count. A checkpoint of another seed or range is refused, and the last stored node is recomputed on resume. The key uses the fixed demo seed. When the build finishes, the page shows the full-key public key and signs at any leaf, including 0 and 4,294,967,295, then verifies and tamper-checks as for the pruned key. No complete full-range run has been done on this page, so the full-range public key has not been compared with the Rust crate end to end (UNVERIFIED); the pieces are tested on pruned ranges.
 
 ## Architecture
 
@@ -273,6 +276,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
   EntryPoint-only checks, prefund payment, `execute`, `executeBatch`, and `receive`.
 - `test/offline.test.ts`: the offline demo for the two schemes.
 - `test/leanxmss160.test.ts`: leanXMSS-160 against the pinned Rust crate and the upstream known answer (see above).
+- `test/lxfull.test.ts` (9 checks): the worker pool builds the same nodes for any thread count and chunk size, pause and resume through an IndexedDB-shaped store, refusal of another seed, another range, a gap, a cut chunk and a wrong last node, the stateful signing worker at leaf 0 and 4,294,967,295, and the default thread count of the CLI.
 - `test/lx.test.ts`: the browser leanXMSS-160 panel core and its worker task: ranges, message mapping, signing the top leaf, tamper rejection, and the limits stated on the page.
 - `test/web.test.ts`: the browser demo core (keygen, sign, verify, tamper) against the offline demo, the
   18-row scheme matrix, and the built page paths.
@@ -284,7 +288,7 @@ account), and sends user operation #2 (a native transfer). It reads gas limits f
 ```
 contracts/   Solidity sources (solc 0.8.39, evm version cancun)
 scripts/     compile.ts: solc build into out/; build-web.ts: esbuild bundle into docs/
-web/         browser demo source: main.ts, core.ts, matrix.ts, lx.ts, lxpanel.ts, lxworker.ts, index.html, styles.css
+web/         browser demo source: main.ts, core.ts, matrix.ts, lx.ts (task core), lxpool.ts (worker pool), lxfull.ts and lxstore.ts (checkpoint, IndexedDB), lxpanel.ts, lxworker.ts, index.html, styles.css
 docs/        built GitHub Pages site (index.html, app.js, styles.css, .nojekyll)
 src/         schemes.ts, precompile.ts, userop.ts, account.ts, abi.ts, localevm.ts, offline.ts, live.ts, demo.ts;
              leanxmss160.ts (scheme), leanxmss160-build.ts and -worker.ts (parallel, resumable build), leanxmss160-demo.ts (CLI)

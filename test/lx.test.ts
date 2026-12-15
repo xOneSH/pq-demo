@@ -67,6 +67,10 @@ test("lx panel: the page text carries the limits and the build ships the worker"
     "not a post-quantum compliance claim",
     "demo mapping",
     "2,264",
+    "Full 2^32 = 4,294,967,296 leaves",
+    'id="lx-pause"',
+    'id="lx-ack"',
+    "Keep this tab open",
   ]) {
     assert.ok(html.includes(text), text);
   }

@@ -1,6 +1,7 @@
 // CLI demo: leanXMSS at 160 bits with a 2^32-leaf tree.
-//   node src/leanxmss160-demo.ts [--log2 16] [--first 0 | --top] [--threads 8]
-//   node src/leanxmss160-demo.ts --full --checkpoint FILE [--cache FILE] [--threads 8]
+//   node src/leanxmss160-demo.ts [--log2 16] [--first 0 | --top] [--threads N]
+//   node src/leanxmss160-demo.ts --full --checkpoint FILE [--cache FILE] [--threads N]
+// --threads defaults to all the cores of the machine.
 // Default: a pruned active range of 2^16 leaves inside the 2^32 index space, built on worker threads. A pruned
 // key is NOT the specification's key. --full hashes all 2^32 one-time keys (hours to days, see the printed estimate)
 // with progress and a resumable checkpoint file. The seed is a fixed DEMO value unless --seed-hex is given.
@@ -27,6 +28,9 @@ import {
   type LeanXmss160Key,
 } from "./leanxmss160.ts";
 import { appendCheckpoint, buildKeyParallel, openCheckpoint } from "./leanxmss160-build.ts";
+
+/** All the cores of the machine: the default of --threads, for the pruned and the --full build. */
+export const defaultThreads = (): number => Math.max(1, availableParallelism());
 
 /** Public DEMO seed. Never use it for a real key. */
 export const DEMO_SEED = new Uint8Array(32).fill(0x5a);
@@ -66,7 +70,8 @@ export async function runDemo(argv: string[], log: (line: string) => void = cons
     },
   });
   const seed = values["seed-hex"] ? fromHex(values["seed-hex"]) : DEMO_SEED;
-  const threads = Number(values.threads ?? Math.min(8, availableParallelism()));
+  const threads = values.threads === undefined ? defaultThreads() : Number(values.threads);
+  if (!Number.isInteger(threads) || threads < 1) throw new Error("--threads must be a whole number of at least 1");
   let first: number;
   let last: number;
   if (values.full) {
@@ -85,7 +90,8 @@ export async function runDemo(argv: string[], log: (line: string) => void = cons
   log("leanXMSS-160, context " + CONTEXT + ", 2^32-leaf tree (height 32), n = 20, v = 80, target sum 160");
   log("sizes: public key " + PUB_KEY_SIZE + " B, signature " + fmt(SIG_SIZE) + " B, message " + MESSAGE_LEN + " B");
   log("seed: " + (seed === DEMO_SEED ? "fixed public DEMO seed 0x5a x 32, not a key" : "from --seed-hex (keep it secret)"));
-  log("range: leaves " + fmt(first) + ".." + fmt(last) + " (" + fmt(leaves) + " leaves, " + threads + " threads)");
+  log("range: leaves " + fmt(first) + ".." + fmt(last) + " (" + fmt(leaves) + " leaves)");
+  log("threads: " + threads + (values.threads === undefined ? " (default: all " + defaultThreads() + " cores; --threads N lowers it)" : " (--threads)"));
   if (!values.full) log("PRUNED key: its public key is not the specification's 2^32-leaf key of this seed");
 
   // Estimate from one measured subtree of 2^10 leaves.

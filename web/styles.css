@@ -157,3 +157,9 @@ article{gap:11px}
 .lx-notes li{margin:8px 0}
 .lx-notes strong{color:#e8e3f3}
 .lxcard h3{margin-bottom:16px}
+.lx-fullbox{border:1px solid #5a4b2c;background:#1c1912;border-radius:12px;padding:16px;margin:0 0 16px}
+.lx-warn{color:#f0d9a0;margin:0 0 14px;font-size:15px}
+.lx-ckpt{color:var(--l);margin:8px 0 0;font-size:14px}
+.lx input[type=number]{font:14px monospace}
+#lx-prog progress{width:100%;height:14px;accent-color:#c5b5f2;margin-top:6px}
+#lx-progtext{font:14px/1.6 monospace;color:#cec9dd;margin:8px 0 0}
